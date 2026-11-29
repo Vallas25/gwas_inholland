@@ -113,10 +113,18 @@ def sort_for_plotting(df: pd.DataFrame) -> pd.DataFrame:
 
     df["chr_num"] = df["Chromosome"].str.extract(r"ch(\d+)$")[0].astype(int)
 
-    return df.sort_values(
+    sorted = df.sort_values(
         by=["chr_num", "location"],
         ascending=[True,True]
     ).reset_index(drop=True)
+
+    meta_data = ["Markers", "Chromosome", "location", "chr_num"]
+
+    genotype_cols = sorted.columns.difference(meta_data)
+
+    geno = sorted[genotype_cols].apply(pd.to_numeric, errors="coerce")
+
+    return df[~(geno == 0).all(axis=1)].reset_index(drop=True)
 
 if __name__ == "__main__":
     df = pd.read_excel("data/Sequencing_data_Inholland.xlsx")
@@ -128,5 +136,6 @@ if __name__ == "__main__":
     plotable= sort_for_plotting(sorted)
     print(plotable)
     plot = create_genomic_heatmap(plotable)
+    plot.show()
     plot.write_html("plots/heatmap.html")
     
