@@ -18,13 +18,15 @@ def main():
     pheno_copy = df_pheno.copy()
     print("loaded phenotype info")
 
-    merged, info = merge_geno_and_phenotype(clean_geno, df_pheno)
+    adj_pheno = adjust_phenotype(df_pheno, group="Chamber", phenotype="Pollen Viability")
+
+    merged, info = merge_geno_and_phenotype(clean_geno, df_pheno, phenotype="Pollen Viability_corrected")
     print("merged geno and phenotype")
 
-    result = group_by_location(merged)
+    result = group_by_location(merged, phenotype="Pollen Viability_corrected")
     print("grouped by location")
 
-    p_values = get_p_values(result)
+    p_values = get_p_values(result, phenotype="Pollen Viability_corrected")
     print("got p-values")
     print(f"length after p-values {len(p_values)}")
 
@@ -35,6 +37,8 @@ def main():
     preped = prep_df_for_plotting(final_merge)
     print("preped data for plotting")
     print(f"length after prep: {len(preped)}")
+
+    create_manhattan_plot(df= preped, x_axis_name="location_offset", y_axis_name="-logp")
 
     meta_data = ["Markers", "Chromosome", "location"]
 
@@ -60,8 +64,6 @@ def main():
         ]
 
     print(preped[(preped["chr_num"] == 2) & (preped["-logp"] > 4)])
-
-    filtered.to_csv("data/ch02_top.csv")
 
 if __name__ == "__main__":
     main()

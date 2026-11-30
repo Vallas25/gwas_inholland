@@ -134,8 +134,8 @@ if __name__ == "__main__":
     serialised = serialise_genotype(df)
     sorted = sort_cols(df_geno=serialised, df_pheno=df_pheno)
     plotable= sort_for_plotting(sorted)
+    plotable= plotable[(plotable["Chromosome"] == "SL4.0ch07") & (plotable["Markers"].between(178, 5140))]
     print(plotable)
     plot = create_genomic_heatmap(plotable)
     plot.show()
-    plot.write_html("plots/heatmap.html")
     

@@ -48,15 +48,25 @@ def filter_failed_homozygote(df: pd.DataFrame) -> pd.DataFrame:
     df = df.loc[~mask_homozygote]
     return df.loc[~mask_failed].reset_index(drop=True)
 
+def adjust_phenotype(df, group:str = "Chamber", phenotype:str="Pollen Viability"):
+    overall_mean = df[phenotype].mean()
 
-def merge_geno_and_phenotype(df_geno: pd.DataFrame, df_pheno: pd.DataFrame) -> pd.DataFrame:
+    group_means = df.groupby(group)[phenotype].transform("mean")
+
+    df[f"{phenotype}_corrected"] = (
+        df[phenotype] - group_means + overall_mean
+    )
+    pass
+
+
+def merge_geno_and_phenotype(df_geno: pd.DataFrame, df_pheno: pd.DataFrame, phenotype:str= "Pollen Viability") -> pd.DataFrame:
     # returns two dataframes where the geno and pheno type are merged and another with extra information from the genotype dataframe
     df_geno = df_geno.copy()
 
     # creating a minimal version of the phenotype df and grouping by plant
-    df_pheno_minimal = df_pheno[["Plant", "Pollen Viability"]]
+    df_pheno_minimal = df_pheno[["Plant", phenotype]]
 
-    df_pheno_minimal = get_average_per_plant(df_pheno_minimal, "Pollen Viability")
+    df_pheno_minimal = get_average_per_plant(df_pheno_minimal, phenotype)
     
     # creating a seperate df for the marker info
     marker_info = df_geno[["Markers", "Chromosome", "location"]]
