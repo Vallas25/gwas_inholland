@@ -141,3 +141,14 @@ def create_genomic_heatmap(df: pd.DataFrame,
     )
 
     return fig
+
+def create_stacked_bar_cart(df: pd.DataFrame):
+    fig = go.Figure(data=[
+        go.Bar(name="Possible", x=df["Plant"], y=df["Possible_count"]),
+        go.Bar(name="Impossible", x=df["Plant"], y=df["impossible_count"]),
+        go.Bar(name="Failed", x=df["Plant"], y=df["failed_count"]),
+        go.Bar(name="Parent failed", x=df["Plant"], y=df["failed_parrent_count"])
+    ])
+
+    fig.update_layout(barmode='stack')
+    fig.write_html("plots/bar_chart.html")

@@ -1,5 +1,12 @@
 import pandas as pd
 import re
+import sys
+from pathlib import Path
+
+sys.path.append(str(Path(__file__).resolve().parent.parent))
+
+# importing
+from plot_operations import create_stacked_bar_cart
 
 def check_replicates(df: pd.DataFrame, replicates: list[str]) -> dict:
     # checks if replicates contain the same nucleotides
@@ -17,7 +24,7 @@ def check_replicates(df: pd.DataFrame, replicates: list[str]) -> dict:
         )
     return result
 
-def is_imposibe_genotype(letter:str, Parent_1:list[str,str], Parent_2:str=None)->bool:
+def is_impossible_genotype(letter:str, Parent_1:str, Parent_2:str=None)->bool:
     combinations = {
         "A": ["A", "A"],
         "T": ["T", "T"],
@@ -31,15 +38,16 @@ def is_imposibe_genotype(letter:str, Parent_1:list[str,str], Parent_2:str=None)-
         "M": ["A", "C"],
     }
     nucleotides = combinations.get(letter)
+    p_1_nucleotides = combinations.get(Parent_1)
 
-    if Parent_2 != None:
-        if any(map(lambda v: v in Parent_1, nucleotides)):
+    if Parent_2 is None:
+        if any(map(lambda v: v in p_1_nucleotides, nucleotides)):
             return False
         return True
 
     p_2_nucleotides = combinations.get(Parent_2)
 
-    if any(map(lambda v: v in Parent_1, nucleotides)) or any(map(lambda v: v in p_2_nucleotides, nucleotides)):
+    if any(map(lambda v: v in p_1_nucleotides, nucleotides)) and any(map(lambda v: v in p_2_nucleotides, nucleotides)):
         return False
     return True
 
@@ -49,11 +57,58 @@ def parse_code(s):
         return None
     return int(match.group(1)), match.group(2)
 
+def get_impossible_genotypes(df:pd.DataFrame) -> pd.DataFrame:
+    df_cols = df.columns.to_list()
+    enza_parents = df.filter(like="ENZA-").columns.to_list()
+    other_parents = ["86", "188", "146", "127", "122", "103", "105", "163", "206", "76", "87"]
+    meta_data = ["Unnamed: 0", "CHR", "POS"] + enza_parents + other_parents
+    for name in meta_data:
+        df_cols.remove(name)
+
+    plant_name = []
+    failed = []
+    parent_failed = []
+    possible = []
+    impossible = []
+
+    for col in df_cols:
+        failed_count = 0
+        possible_count = 0
+        impossible_count = 0
+        parent_count = 0
+
+        parent = parse_code(col)
+        parent_col = str(parent[0])
+
+        for offspring, parent_1, parent_2 in zip(df[col], df[parent_col], df[enza_parents[1]]):
+            if parent_1 == "failed" or parent_2 == "failed":
+                parent_count += 1
+            elif offspring == "failed":
+                failed_count += 1
+            elif is_impossible_genotype(offspring, parent_1):
+                impossible_count += 1
+            else:
+                possible_count += 1
+
+        plant_name.append(col)
+        failed.append(failed_count)
+        possible.append(possible_count)
+        impossible.append(impossible_count)
+        parent_failed.append(parent_count)
+    
+    return pd.DataFrame({
+        "Plant": plant_name,
+        "failed_count": failed,
+        "Possible_count": possible,
+        "impossible_count": impossible,
+        "failed_parrent_count": parent_failed,
+        })
+
+
 
 if __name__ == "__main__":
     path = "data/260708_SLS26003_Batch01_GT.xlsx"
-    replicates = ["86-O", "86-W", "87-B", "103-K", "105-B", "122-N"]
     df = pd.read_excel(path)
-    total = len(df)
-
-    print(check_replicates(df, replicates))
+    impossible = get_impossible_genotypes(df)
+    print(impossible.columns.to_list())
+    create_stacked_bar_cart(impossible)
