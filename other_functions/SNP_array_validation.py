@@ -3,10 +3,9 @@ import re
 import sys
 from pathlib import Path
 
+# importing plotoperations from parent dir
 sys.path.append(str(Path(__file__).resolve().parent.parent))
-
-# importing
-from plot_operations import create_stacked_bar_cart
+from plot_operations import create_stacked_bar_chart
 
 def check_replicates(df: pd.DataFrame, replicates: list[str]) -> dict:
     # checks if replicates contain the same nucleotides
@@ -14,8 +13,12 @@ def check_replicates(df: pd.DataFrame, replicates: list[str]) -> dict:
     for replicate in replicates:
         rep_df = df.filter(like= replicate)
         cols = rep_df.columns.to_list()
+
+        # filtering out all rows containing failed 
         rep_df = rep_df[~(rep_df.eq("failed").any(axis=1))]
         total = len(rep_df)
+
+        #counts all non double rows
         non_double = int((rep_df[cols[0]] != rep_df[cols[1]]).sum())
         result[replicate] = (
             f"total cols: {total}",
@@ -25,6 +28,8 @@ def check_replicates(df: pd.DataFrame, replicates: list[str]) -> dict:
     return result
 
 def is_impossible_genotype(letter:str, Parent_1:str, Parent_2:str=None)->bool:
+    #returns bool if genotype of offspring is correstponts with parental genotype
+    # IUPAC letters
     combinations = {
         "A": ["A", "A"],
         "T": ["T", "T"],
@@ -40,18 +45,16 @@ def is_impossible_genotype(letter:str, Parent_1:str, Parent_2:str=None)->bool:
     nucleotides = combinations.get(letter)
     p_1_nucleotides = combinations.get(Parent_1)
 
+    # checks if one letter is in every list
     if Parent_2 is None:
-        if any(map(lambda v: v in p_1_nucleotides, nucleotides)):
-            return False
-        return True
+        return not any(map(lambda v: v in p_1_nucleotides, nucleotides))
 
     p_2_nucleotides = combinations.get(Parent_2)
 
-    if any(map(lambda v: v in p_1_nucleotides, nucleotides)) and any(map(lambda v: v in p_2_nucleotides, nucleotides)):
-        return False
-    return True
+    return not (any(map(lambda v: v in p_1_nucleotides, nucleotides)) and any(map(lambda v: v in p_2_nucleotides, nucleotides)))
 
 def parse_code(s):
+    # returns tuple containing numbers and letters of plant codes
     match = re.search(r"(\d+)\D*?([A-Za-z]+)", s)
     if not match:
         return None
@@ -85,7 +88,7 @@ def get_impossible_genotypes(df:pd.DataFrame) -> pd.DataFrame:
                 parent_count += 1
             elif offspring == "failed":
                 failed_count += 1
-            elif is_impossible_genotype(offspring, parent_1):
+            elif is_impossible_genotype(offspring, parent_1, parent_2):
                 impossible_count += 1
             else:
                 possible_count += 1
@@ -105,10 +108,8 @@ def get_impossible_genotypes(df:pd.DataFrame) -> pd.DataFrame:
         })
 
 
-
 if __name__ == "__main__":
     path = "data/260708_SLS26003_Batch01_GT.xlsx"
     df = pd.read_excel(path)
-    impossible = get_impossible_genotypes(df)
-    print(impossible.columns.to_list())
-    create_stacked_bar_cart(impossible)
+    df = df.rename(columns={"Unnamed: 0": "Markers"})
+    df = df.set_index("Markers")
