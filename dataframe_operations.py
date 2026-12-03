@@ -135,7 +135,7 @@ def get_p_values(data_frames: list, phenotype:str="Pollen Viability") -> pd.Data
             
         # makes list for every base pair combination in data
         for combination in unique:
-            groups.append(grouped.get_group(combination)[phenotype])
+            groups.append(grouped.get_group(combination)[phenotype].dropna())
 
         # performs ANOVA
         p_value = stats.f_oneway(*groups).pvalue
@@ -161,23 +161,23 @@ def merge_pvalues_and_genotype_info(p_values:pd.DataFrame, genotype_info:pd.Data
     )
     return merged
 
-def prep_df_for_plotting(df: pd.DataFrame) -> pd.DataFrame:
+def prep_df_for_plotting(df: pd.DataFrame, chr_name:str="Chromosome", pos_name:str="location") -> pd.DataFrame:
     # prepares df for plotting of the manhattan plot
     
     # calculates the -logp
     df["-logp"] = -np.log10(df["p_value"])
 
     # gets the chromosome number
-    df["chr_num"] = df["Chromosome"].str.extract(r"ch(\d+)$")[0].astype(int)
+    df["chr_num"] = df[chr_name].str.extract(r"ch(\d+)$")[0].astype(int)
 
     # grouping by chromosome number, getting the max value for the location col
-    grouped = df.groupby("chr_num")["location"].max()
+    grouped = df.groupby("chr_num")[pos_name].max()
 
     # calculates the offset per chrome
     chr_offset = grouped.cumsum().shift(1, fill_value=0)
 
     # applies offset for each chromosome
-    df["location_offset"] = (df["location"] + df["chr_num"].map(chr_offset))
+    df["location_offset"] = (df[pos_name] + df["chr_num"].map(chr_offset))
 
     return df
 

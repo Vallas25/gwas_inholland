@@ -2,18 +2,22 @@ import plotly.graph_objects as go
 import pandas as pd
 import numpy as np
 
-def create_manhattan_plot(df: pd.DataFrame, x_axis_name:str="Plant",  y_axis_name: str="-logp", threshold: float = 7.3):
+def create_manhattan_plot(df: pd.DataFrame,
+                          x_axis_name: str = "Location_offset",
+                          y_axis_name: str = "-logp",
+                          threshold: float = 7.3,
+                          phenotype: str = ""):
     fig = go.Figure()
 
-    colors = [
-    "red",
-    "violet",
-    "blue",
-    "green",
-    "yellow",
-    "orange",]
+    colors = ["red", "violet", "blue", "green", "yellow", "orange"]
 
-    for i, chrom in enumerate(sorted(df["chr_num"].unique())):
+    chroms = sorted(df["chr_num"].unique())
+
+    tick_vals = []   # midpoint of each chromosome
+    tick_text = []   # chromosome label
+    boundaries = []  # x position of the divider between chromosomes
+
+    for i, chrom in enumerate(chroms):
         subset = df[df["chr_num"] == chrom]
 
         fig.add_trace(go.Scattergl(
@@ -21,13 +25,28 @@ def create_manhattan_plot(df: pd.DataFrame, x_axis_name:str="Plant",  y_axis_nam
             y=subset[y_axis_name],
             mode="markers",
             name=f"Chr {chrom}",
-            marker=dict(
-                color=colors[i % len(colors)],
-                size=4
-            )
+            marker=dict(color=colors[i % len(colors)], size=4),
         ))
 
-    # Add threshold line
+        x_min, x_max = subset[x_axis_name].min(), subset[x_axis_name].max()
+        tick_vals.append((x_min + x_max) / 2)
+        tick_text.append(str(chrom))
+
+        # Boundary at the start of every chromosome except the first
+        if i > 0:
+            boundaries.append(x_min)
+
+    # Vertical separator lines between chromosomes
+    for x in boundaries:
+        fig.add_vline(
+            x=x,
+            line_width=1,
+            line_dash="dot",
+            line_color="grey",
+            opacity=0.5,
+        )
+
+    # Threshold line
     fig.add_hline(
         y=threshold,
         line_dash="dash",
@@ -36,8 +55,14 @@ def create_manhattan_plot(df: pd.DataFrame, x_axis_name:str="Plant",  y_axis_nam
     )
 
     fig.update_layout(
-        title="Manhattan Plot",
-        xaxis_title=x_axis_name,
+        title=f"Manhattan Plot {phenotype}",
+        xaxis=dict(
+            title="Chromosoom",
+            tickmode="array",
+            tickvals=tick_vals,
+            ticktext=tick_text,
+            showgrid=False,
+        ),
         yaxis_title=y_axis_name,
     )
 
