@@ -64,7 +64,7 @@ def get_impossible_genotypes(df:pd.DataFrame) -> pd.DataFrame:
     df_cols = df.columns.to_list()
     enza_parents = df.filter(like="ENZA-").columns.to_list()
     other_parents = ["86", "188", "146", "127", "122", "103", "105", "163", "206", "76", "87"]
-    meta_data = ["Unnamed: 0", "CHR", "POS"] + enza_parents + other_parents
+    meta_data = ["Markers", "Chromosome", "location"] + enza_parents + other_parents
     for name in meta_data:
         df_cols.remove(name)
 
@@ -109,7 +109,27 @@ def get_impossible_genotypes(df:pd.DataFrame) -> pd.DataFrame:
 
 
 if __name__ == "__main__":
-    path = "data/260708_SLS26003_Batch01_GT.xlsx"
-    df = pd.read_excel(path)
-    df = df.rename(columns={"Unnamed: 0": "Markers"})
-    df = df.set_index("Markers")
+    seq_data_path = "data/260708_SLS26003_Batch01_GT.xlsx"
+    df_cross_2 = pd.read_excel(seq_data_path)
+    df_cross_2 = df_cross_2.rename(columns={
+            "Unnamed: 0": "Markers",
+            "CHR": "Chromosome",
+            "POS": "location"
+            })
+    df_cross_2 = df_cross_2.sort_values(["Chromosome", "location"]).reset_index(drop=True)
+
+    # loading parental data
+    path_cross_1 = "data/Sequencing_data_Inholland.xlsx"
+    df_cross_1 = pd.read_excel(path_cross_1)
+    df_cross_1 = df_cross_1.sort_values(["Chromosome", "location"]).reset_index(drop=True)
+
+    # merging dataframes
+    parental_cross_1 = [
+            "86", "188", "146", "127", "122", "103", "105", "163", "206", "76", "87"
+            ]
+    df_cross_1_min = df_cross_1[parental_cross_1]
+    merged = pd.merge(df_cross_1_min, df_cross_2, left_index=True, right_index=True)
+
+    analysis = get_impossible_genotypes(merged)
+
+    create_stacked_bar_chart(analysis)
