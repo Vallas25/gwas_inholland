@@ -4,8 +4,10 @@ from dataframe_operations import *
 from plot_operations import create_manhattan_plot
 from other_functions.SNP_array_validation import parse_code
 
+
 def main():
-    phenotype = "FP"
+    phenotype = "SPFP"
+    phenotype_name = "Heat Stress 15-11 days Before Anthesis "
 
     #loading genotype data and setting index
     seq_data_path = "data/260708_SLS26003_Batch01_GT.xlsx"
@@ -24,7 +26,7 @@ def main():
 
     #loading phenotype data
     ph_data_path = "data/Phenotype_data_CropXR_Tomato_Phenotyping_for_Heat_Tolerance.xlsx"
-    df_pheno = pd.read_excel(ph_data_path, sheet_name=["All phenotypic datacollection"])
+    df_pheno = pd.read_excel(ph_data_path, sheet_name=["Average pollen viability"])
 
     # merging dataframes
     parental_cross_1 = [
@@ -124,32 +126,24 @@ def main():
             .rename_axis(index="Plant", columns=None)
             .reset_index())
 
-    # filtering and grouping phenotype data
-    df_pheno = df_pheno['All phenotypic datacollection']
-    
-    df_pheno = df_pheno[(
-        df_pheno["Phenotype"] == phenotype) & 
-        ~(df_pheno["Value"] == "N.A.") &
-        ~(df_pheno["Value"] == "NA") &
-        ~(df_pheno["Value"] == "De afgeknakte")
-                        ]
+    df_geno_transposed["F1BC2 Family"] = df_geno_transposed["Plant"].apply(lambda x: parse_code(x)[0])
 
-    print(df_pheno)
-    
-    grouped = df_pheno.groupby("Plant ID")["Value"].mean().reset_index()
-    grouped = grouped.rename(columns={"Plant ID": "Plant"})
-    grouped["Plant"] = grouped["Plant"].str.upper()
+    # filtering and grouping phenotype data
+    df_pheno = df_pheno['Average pollen viability']
+    df_pheno = df_pheno[df_pheno["Timing of Heat Stress"] == phenotype_name]
+    df_pheno = df_pheno[~(df_pheno["F1BC2 Family"] == "ENZA")]
+    df_pheno = df_pheno[["F1BC2 Family", "Average Pollen Viability"]]
 
     # merging geno- and phenotype
     merged = pd.merge(
         left=df_geno_transposed,
-        right=grouped,
-        on="Plant"
+        right=df_pheno,
+        on="F1BC2 Family"
         )
 
-    location_grouped = group_by_location(merged, "Value")
+    location_grouped = group_by_location(merged, "Average Pollen Viability")
 
-    p_values = get_p_values(location_grouped, phenotype="Value")
+    p_values = get_p_values(location_grouped, phenotype="Average Pollen Viability")
 
     p_values = p_values.set_index("Markers")
 
@@ -157,7 +151,7 @@ def main():
 
     preped = prep_df_for_plotting(merged_p_values)
 
-    create_manhattan_plot(preped, x_axis_name="location_offset", y_axis_name="-logp", phenotype="Fruis per Plant")    
+    create_manhattan_plot(preped, x_axis_name="location_offset", y_axis_name="-logp", phenotype=phenotype_name)    
 
 if __name__ == "__main__":
     main()
